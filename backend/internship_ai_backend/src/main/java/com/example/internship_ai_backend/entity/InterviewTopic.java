@@ -14,7 +14,7 @@ public class InterviewTopic {
     @Column(nullable = false, length = 600)
     private String title;
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(columnDefinition = "TEXT")
     private String content;
 
     @Enumerated(EnumType.STRING)

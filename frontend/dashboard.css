@@ -1019,6 +1019,13 @@ input[type="file"] {
     display: block;
 }
 
+.internships-subheading {
+    margin: 6px 0 14px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-dark);
+}
+
 .no-match-message {
     background: linear-gradient(135deg, #fff3cd 0%, #fff8e1 100%);
     border: 2px solid #ffc107;

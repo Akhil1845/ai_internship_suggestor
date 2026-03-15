@@ -21,17 +21,17 @@ public interface InterviewTopicRepository extends JpaRepository<InterviewTopic, 
     Optional<InterviewTopic> findBySourceUrl(String sourceUrl);
 
     @Query("SELECT t FROM InterviewTopic t WHERE " +
-           "LOWER(t.title)    LIKE LOWER(CONCAT('%', :kw, '%')) OR " +
-           "LOWER(t.keywords) LIKE LOWER(CONCAT('%', :kw, '%')) OR " +
-           "LOWER(t.content)  LIKE LOWER(CONCAT('%', :kw, '%'))")
+           "LOWER(t.title)              LIKE CONCAT('%', :kw, '%') OR " +
+           "LOWER(COALESCE(t.keywords, '')) LIKE CONCAT('%', :kw, '%') OR " +
+           "LOWER(COALESCE(t.content, ''))  LIKE CONCAT('%', :kw, '%')")
     List<InterviewTopic> searchByKeyword(@Param("kw") String keyword);
 
     @Query("SELECT t FROM InterviewTopic t ORDER BY t.timesViewed DESC")
     List<InterviewTopic> findTopTrending(org.springframework.data.domain.Pageable pageable);
 
     @Query("SELECT t FROM InterviewTopic t WHERE " +
-           "LOWER(t.keywords) LIKE LOWER(CONCAT('%', :kw, '%')) OR " +
-           "LOWER(t.title)    LIKE LOWER(CONCAT('%', :kw, '%'))")
+           "LOWER(COALESCE(t.keywords, '')) LIKE CONCAT('%', :kw, '%') OR " +
+           "LOWER(t.title)                   LIKE CONCAT('%', :kw, '%')")
     List<InterviewTopic> findByKeywordMatch(@Param("kw") String keyword);
 
     List<InterviewTopic> findAllByOrderByScrapedAtDesc();

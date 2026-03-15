@@ -38,6 +38,14 @@ public class Internship {
     @Column(name = "apply_link")
     private String applyLink;
 
+    private String source;
+
+    @Column(name = "api_id")
+    private Integer apiId;
+
+    @Column(name = "posted_at")
+    private LocalDateTime postedAt;
+
     @Column(name = "posted_date")
     private LocalDateTime postedDate;
 
@@ -100,6 +108,15 @@ public class Internship {
 
     public String getApplyLink() { return applyLink; }
     public void setApplyLink(String applyLink) { this.applyLink = applyLink; }
+
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+
+    public Integer getApiId() { return apiId; }
+    public void setApiId(Integer apiId) { this.apiId = apiId; }
+
+    public LocalDateTime getPostedAt() { return postedAt; }
+    public void setPostedAt(LocalDateTime postedAt) { this.postedAt = postedAt; }
 
     public LocalDateTime getPostedDate() { return postedDate; }
     public void setPostedDate(LocalDateTime postedDate) { this.postedDate = postedDate; }

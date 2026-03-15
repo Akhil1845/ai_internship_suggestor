@@ -254,7 +254,7 @@ async function uploadResume() {
             throw new Error(payload?.message || `Resume upload failed (HTTP ${response.status})`);
         }
 
-        renderResumeBasedInternships(payload);
+        await loadInternshipSections();
         
         // Scroll to matched internships section
         if (matchedSection) {
@@ -275,144 +275,131 @@ async function uploadResume() {
 }
 
 async function loadMatchedInternships() {
-    const container = document.getElementById("matchedInternshipsContainer");
-    if (!container) {
-        console.error("Matched internships container not found in DOM");
-        return;
-    }
-
-    // Show loading state
-    container.innerHTML = '<div class="no-internships">Loading matched internships...</div>';
-
-    try {
-        const response = await fetch(`http://localhost:8089/api/students/internships/match?email=${userEmail}`);
-        const matchedInternships = await response.json();
-
-        if (!response.ok || !Array.isArray(matchedInternships) || matchedInternships.length === 0) {
-            console.warn("No matched internships found");
-            // Show no match message and load all available internships
-            container.innerHTML = '<div class="no-match-message">No internships matched your resume skills. Here are all available opportunities:</div>';
-            await loadAllInternships();
-            return;
-        }
-
-        renderMatchedInternships(matchedInternships);
-    } catch (error) {
-        console.error("Error loading matched internships:", error);
-        container.innerHTML = '<div class="no-internships">Failed to load internships. Please try again.</div>';
-    }
+    await loadInternshipSections();
 }
 
 async function loadAllInternships() {
+    await loadInternshipSections();
+}
+
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 20000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        const payload = await response.json();
+        return {
+            ok: response.ok,
+            status: response.status,
+            data: payload
+        };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function internshipCardHtml(internship, showMatchBadge) {
+    const title = escapeHtml(internship.title || "Internship");
+    const company = escapeHtml(internship.company || "Unknown");
+    const description = escapeHtml((internship.description || "").substring(0, 150));
+    const location = escapeHtml(internship.location || "Not specified");
+    const duration = escapeHtml(internship.duration || "Duration not specified");
+    const stipend = escapeHtml(internship.stipend || "Stipend not specified");
+    const matchScore = Number(internship.matchScore) || 0;
+    const matchedSkills = escapeHtml(internship.matchedSkills || (showMatchBadge ? "General match" : "Explore this opportunity"));
+    const url = internship.applicationLink || internship.applyLink || "";
+
+    return `
+        <div class="internship-card ${showMatchBadge ? '' : 'available'}">
+            <div class="internship-header">
+                <div>
+                    <h3 class="internship-title">${title}</h3>
+                    <p class="internship-company">${company}</p>
+                </div>
+                ${showMatchBadge
+                    ? `<span class="match-badge">${matchScore}% Match</span>`
+                    : `<span class="available-badge">Available</span>`}
+            </div>
+            <p class="internship-description">${description}${(internship.description || "").length > 150 ? "..." : ""}</p>
+            <div class="internship-details">
+                <span class="detail-item">📍 ${location}</span>
+                <span class="detail-item">⏱️ ${duration}</span>
+                <span class="detail-item">💰 ${stipend}</span>
+            </div>
+            <div class="internship-skills">
+                <strong>Matched Skills:</strong> ${matchedSkills}
+            </div>
+            <button class="apply-btn" onclick="window.open('${escapeHtml(url || '#')}', '_blank', 'noopener,noreferrer')">Apply Now</button>
+        </div>
+    `;
+}
+
+async function loadInternshipSections() {
     const container = document.getElementById("matchedInternshipsContainer");
+    const matchedSection = document.getElementById("matchedInternshipsSection");
+
+    if (!container) {
+        return;
+    }
+
+    if (matchedSection) {
+        matchedSection.classList.add("show");
+    }
+
+    container.innerHTML = '<div class="no-internships">Loading internships (max 20s)...</div>';
     
     try {
-        const response = await fetch(`http://localhost:8089/api/students/internships/all`);
-        const allInternships = await response.json();
+        const [matchedResponse, allResponse] = await Promise.all([
+            fetchJsonWithTimeout(`http://localhost:8089/api/students/internships/match?email=${encodeURIComponent(userEmail)}`),
+            fetchJsonWithTimeout(`http://localhost:8089/api/students/internships/all?email=${encodeURIComponent(userEmail)}`)
+        ]);
 
-        if (!response.ok || !Array.isArray(allInternships) || allInternships.length === 0) {
-            container.innerHTML += '<div class="no-internships">No internships available at the moment.</div>';
+        const matchedRaw = matchedResponse.ok && Array.isArray(matchedResponse.data) ? matchedResponse.data : [];
+        const allRaw = allResponse.ok && Array.isArray(allResponse.data) ? allResponse.data : [];
+
+        if (allRaw.length === 0) {
+            container.innerHTML = '<div class="no-internships">No internships available at the moment.</div>';
             return;
         }
 
-        renderAllInternships(allInternships);
+        const matchedInternships = matchedRaw
+            .filter((item) => (Number(item.matchScore) || 0) > 0)
+            .sort((a, b) => (Number(b.matchScore) || 0) - (Number(a.matchScore) || 0));
+
+        const matchedIds = new Set(matchedInternships.map((item) => item.id));
+        const otherInternships = allRaw
+            .filter((item) => !matchedIds.has(item.id))
+            .slice(0, 24);
+
+        const matchedHtml = matchedInternships.length > 0
+            ? `<h3 class="internships-subheading">Top Matches For You</h3><div class="matched-internships-grid">${matchedInternships.map((internship) => internshipCardHtml(internship, true)).join("")}</div>`
+            : '<div class="no-match-message">No strong matches found yet. Showing other internships below.</div>';
+
+        const otherHtml = otherInternships.length > 0
+            ? `<h3 class="internships-subheading">Other Available Internships</h3><div class="available-internships-grid">${otherInternships.map((internship) => internshipCardHtml(internship, false)).join("")}</div>`
+            : '<div class="no-internships">No additional internships available.</div>';
+
+        container.innerHTML = `${matchedHtml}${otherHtml}`;
     } catch (error) {
         console.error("Error loading all internships:", error);
-        container.innerHTML += '<div class="no-internships">Failed to load available internships.</div>';
+        container.innerHTML = '<div class="no-internships">Request timed out or failed. Please try again.</div>';
     }
 }
 
 function renderAllInternships(internships) {
-    const container = document.getElementById("matchedInternshipsContainer");
-    
-    const html = internships.map((internship) => {
-        const title = escapeHtml(internship.title || "Internship");
-        const company = escapeHtml(internship.company || "Unknown");
-        const description = escapeHtml((internship.description || "").substring(0, 150));
-        const location = escapeHtml(internship.location || "Not specified");
-        const duration = escapeHtml(internship.duration || "Duration not specified");
-        const stipend = escapeHtml(internship.stipend || "Stipend not specified");
-        const url = internship.applicationLink || internship.applyLink || "";
-
-        return `
-            <div class="internship-card available">
-                <div class="internship-header">
-                    <div>
-                        <h3 class="internship-title">${title}</h3>
-                        <p class="internship-company">${company}</p>
-                    </div>
-                    <span class="available-badge">Available</span>
-                </div>
-                <p class="internship-description">${description}${(internship.description || "").length > 150 ? "..." : ""}</p>
-                <div class="internship-details">
-                    <span class="detail-item">📍 ${location}</span>
-                    <span class="detail-item">⏱️ ${duration}</span>
-                    <span class="detail-item">💰 ${stipend}</span>
-                </div>
-                <button class="apply-btn" onclick="window.open('${escapeHtml(url || '#')}', '_blank', 'noopener,noreferrer')">Apply Now</button>
-            </div>
-        `;
-    }).join("");
-
-    container.innerHTML += `<div class="available-internships-grid">${html}</div>`;
+    void internships;
 }
 
 function renderMatchedInternships(internships) {
-    const container = document.getElementById("matchedInternshipsContainer");
-    if (!container) {
-        console.error("Matched internships container not found in DOM");
-        return;
-    }
-
-    if (!internships || internships.length === 0) {
-        container.innerHTML = '<div class="no-internships">No matching internships found based on your resume.</div>';
-        return;
-    }
-
-    // Sort by match score
-    const sorted = internships.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
-
-    const html = sorted.map((internship) => {
-        const title = escapeHtml(internship.title || "Internship");
-        const company = escapeHtml(internship.company || "Unknown");
-        const description = escapeHtml((internship.description || "").substring(0, 150));
-        const location = escapeHtml(internship.location || "Not specified");
-        const duration = escapeHtml(internship.duration || "Duration not specified");
-        const stipend = escapeHtml(internship.stipend || "Stipend not specified");
-        const matchScore = internship.matchScore || 0;
-        const matchedSkills = escapeHtml(internship.matchedSkills || "General match");
-        const url = internship.applicationLink;
-
-        return `
-            <div class="internship-card">
-                <div class="internship-header">
-                    <div>
-                        <h3 class="internship-title">${title}</h3>
-                        <p class="internship-company">${company}</p>
-                    </div>
-                    <span class="match-badge">${matchScore}% Match</span>
-                </div>
-                <p class="internship-description">${description}${(internship.description || "").length > 150 ? "..." : ""}</p>
-                <div class="internship-details">
-                    <span class="detail-item">📍 ${location}</span>
-                    <span class="detail-item">⏱️ ${duration}</span>
-                    <span class="detail-item">💰 ${stipend}</span>
-                </div>
-                <div class="internship-skills">
-                    <strong>Matched Skills:</strong> ${matchedSkills}
-                </div>
-                <button class="apply-btn" onclick="window.open('${escapeHtml(url || '#')}', '_blank', 'noopener,noreferrer')">Apply Now</button>
-            </div>
-        `;
-    }).join("");
-
-    container.innerHTML = `<div class="matched-internships-grid">${html}</div>`;
+    void internships;
 }
 
 // Raw text toggle handler
 document.addEventListener('DOMContentLoaded', function() {
     initTheme();
     resetResumeRecommendationsUI();
+    loadInternshipSections();
 });
 
 /* WELCOME ANIMATION */

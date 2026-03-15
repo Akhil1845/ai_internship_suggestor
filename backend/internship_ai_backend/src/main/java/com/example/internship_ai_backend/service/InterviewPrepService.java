@@ -60,7 +60,7 @@ public class InterviewPrepService {
 
     public List<InterviewTopicResponse> search(String keyword) {
         if (keyword == null || keyword.isBlank()) return getAll();
-        return repo.searchByKeyword(keyword.trim())
+        return repo.searchByKeyword(keyword.trim().toLowerCase())
                    .stream().map(InterviewTopicResponse::from).collect(Collectors.toList());
     }
 

@@ -73,7 +73,7 @@ public class InternshipRecommendationService {
     private String automationEndpoint;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(12))
+            .connectTimeout(Duration.ofSeconds(5))
             .build();
 
     public ResumeRecommendationsResponse getRecommendationsFromResume(String email, MultipartFile resumeFile) {
@@ -176,7 +176,7 @@ public class InternshipRecommendationService {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(automationEndpoint))
-                .timeout(Duration.ofSeconds(30))
+            .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();

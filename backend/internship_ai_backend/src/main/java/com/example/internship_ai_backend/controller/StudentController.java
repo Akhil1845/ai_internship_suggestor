@@ -227,10 +227,11 @@ public class StudentController {
 
         // ===================== GET ALL INTERNSHIPS =====================
         @GetMapping("/internships/all")
-        public ResponseEntity<List<MatchedInternshipDTO>> getAllInternships() {
+        public ResponseEntity<List<MatchedInternshipDTO>> getAllInternships(
+                        @RequestParam(required = false) String email) {
 
                 List<MatchedInternshipDTO> allInternships =
-                                internshipMatchingService.getAllInternships();
+                                internshipMatchingService.getAllInternships(email);
 
                 return ResponseEntity.ok(allInternships);
         }
