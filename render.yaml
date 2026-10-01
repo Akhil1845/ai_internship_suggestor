@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ai-internship-suggestor-backend
+    runtime: docker
+    dockerfilePath: backend/internship_ai_backend/Dockerfile
+    dockerContext: backend/internship_ai_backend
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8089
+      - key: APP_DB
+        value: postgres
+      - key: DB_URL
+        value: jdbc:postgresql://db.oerdnrybxfgbytoctoui.supabase.co:5432/postgres?sslmode=require
+      - key: DB_USERNAME
+        value: postgres
+      - key: DB_PASSWORD
+        value: Itsmeakhil@9999
+      - key: DB_DRIVER
+        value: org.postgresql.Driver

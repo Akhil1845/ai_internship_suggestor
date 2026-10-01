@@ -1,6 +1,6 @@
-﻿
-  const API_BASE = "http://localhost:8089/api/students";
-  const AUTH_BASE = "http://localhost:8089/api/auth";
+
+  const API_BASE = window.API_BASE || "http://localhost:8089/api/students";
+  const AUTH_BASE = window.AUTH_BASE || "http://localhost:8089/api/auth";
   const TRANSITION_MS = 250;
   const PAGE_QUERY = new URLSearchParams(window.location.search);
 
