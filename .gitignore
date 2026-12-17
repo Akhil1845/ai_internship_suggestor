@@ -1,0 +1,27 @@
+﻿# Python virtual environment
+.venv/
+__pycache__/
+*.pyc
+
+# Java / Maven
+**/target/
+*.class
+
+# IDE settings
+.idea/
+.vscode/
+
+# Project archives
+*.zip
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
