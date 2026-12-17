@@ -27,10 +27,13 @@ public class StudentService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-
     // ===================== SIGNUP =====================
 
     public String signup(Student student) {
+
+        if (student == null) {
+            return "Invalid signup data!";
+        }
 
         if (student.getEmail() == null || student.getEmail().trim().isEmpty()) {
             return "Email is required!";
@@ -59,7 +62,6 @@ public class StudentService {
             return "Username is already taken. Please choose another one.";
         }
 
-        // Only allow normal local signup
         student.setId(null);
         student.setGoogleId(null);
         student.setAuthProvider("local");
@@ -67,14 +69,12 @@ public class StudentService {
         student.setEmail(email);
         student.setUsername(username);
 
-        // Store encrypted password
         student.setPassword(passwordEncoder.encode(student.getPassword()));
 
         studentRepository.save(student);
 
         return "Signup successful!";
     }
-
 
     // ===================== LOGIN =====================
 
@@ -104,7 +104,6 @@ public class StudentService {
 
         String storedPassword = student.getPassword();
 
-        // Check whether the stored password is already BCrypt encoded
         if (storedPassword.startsWith("$2a$")
                 || storedPassword.startsWith("$2b$")
                 || storedPassword.startsWith("$2y$")) {
@@ -116,7 +115,7 @@ public class StudentService {
             return Optional.empty();
         }
 
-        // Support existing plain-text passwords temporarily.
+        // Temporarily support existing plain-text passwords.
         // Convert them to BCrypt after successful login.
         if (storedPassword.equals(password)) {
 
@@ -128,7 +127,6 @@ public class StudentService {
 
         return Optional.empty();
     }
-
 
     // ===================== OAUTH LOGIN/SIGNUP =====================
 
@@ -144,7 +142,6 @@ public class StudentService {
 
         String oauthPassword = buildOAuthPlaceholderPassword(googleId, normalizedEmail);
 
-        // Check existing Google account
         Optional<Student> existingByGoogleId =
                 studentRepository.findByGoogleId(googleId);
 
@@ -152,7 +149,6 @@ public class StudentService {
             return existingByGoogleId.get();
         }
 
-        // Check whether an account already exists with this email
         Optional<Student> existingByEmail =
                 studentRepository.findByEmail(normalizedEmail);
 
@@ -173,14 +169,12 @@ public class StudentService {
 
             if (student.getPassword() == null
                     || student.getPassword().trim().isEmpty()) {
-
                 student.setPassword(passwordEncoder.encode(oauthPassword));
             }
 
             return studentRepository.save(student);
         }
 
-        // Create a new Google user
         Student newStudent = new Student();
 
         newStudent.setEmail(normalizedEmail);
@@ -188,12 +182,10 @@ public class StudentService {
         newStudent.setGoogleId(googleId);
         newStudent.setAuthProvider("google");
 
-        // Store an encoded placeholder password
         newStudent.setPassword(passwordEncoder.encode(oauthPassword));
 
         return studentRepository.save(newStudent);
     }
-
 
     private String buildOAuthPlaceholderPassword(String googleId, String email) {
 
@@ -207,7 +199,6 @@ public class StudentService {
 
         return OAUTH_PASSWORD_PREFIX + idPart + "_" + emailPart;
     }
-
 
     // ===================== COMPLETE GOOGLE SIGNUP =====================
 
@@ -249,13 +240,10 @@ public class StudentService {
         }
 
         student.setUsername(normalizedUsername);
-
-        // Store BCrypt encoded password
         student.setPassword(passwordEncoder.encode(password));
 
         if (student.getAuthProvider() == null
                 || student.getAuthProvider().trim().isEmpty()) {
-
             student.setAuthProvider("google");
         }
 
@@ -263,7 +251,6 @@ public class StudentService {
 
         return "Google signup completed!";
     }
-
 
     // ===================== FORGOT PASSWORD =====================
 
@@ -311,7 +298,6 @@ public class StudentService {
         return "Identity verified!";
     }
 
-
     public String resetPassword(String email, String identifier, String newPassword) {
 
         String verifyResult =
@@ -333,14 +319,12 @@ public class StudentService {
                 .findByEmail(email.toLowerCase().trim())
                 .orElseThrow();
 
-        // Store BCrypt encoded password
         student.setPassword(passwordEncoder.encode(newPassword));
 
         studentRepository.save(student);
 
         return "Password reset successful!";
     }
-
 
     // ===================== GET PROFILE =====================
 
@@ -353,13 +337,16 @@ public class StudentService {
         return studentRepository.findByEmail(email.toLowerCase().trim());
     }
 
-
     // ===================== UPDATE PROFILE =====================
 
     public String updateProfile(String email, Student updatedData) {
 
-        if (email == null) {
+        if (email == null || email.trim().isEmpty()) {
             return "Invalid email!";
+        }
+
+        if (updatedData == null) {
+            return "Invalid profile data!";
         }
 
         Optional<Student> optionalStudent =
@@ -371,12 +358,14 @@ public class StudentService {
 
         Student student = optionalStudent.get();
 
+        // Update name
         if (updatedData.getName() != null
                 && !updatedData.getName().trim().isEmpty()) {
 
             student.setName(updatedData.getName().trim());
         }
 
+        // Update username
         if (updatedData.getUsername() != null) {
 
             String normalizedUsername =
@@ -387,7 +376,7 @@ public class StudentService {
             }
 
             if (normalizedUsername.length() < 3) {
-                return "Username must be at least 3 characters";
+                return "Username must be at least 3 characters!";
             }
 
             Optional<Student> existingByUsername =
@@ -402,6 +391,7 @@ public class StudentService {
             student.setUsername(normalizedUsername);
         }
 
+        // Update only permitted profile fields
         student.setStudentClass(updatedData.getStudentClass());
         student.setSkills(updatedData.getSkills());
         student.setPreferredDomain(updatedData.getPreferredDomain());
@@ -414,7 +404,6 @@ public class StudentService {
 
         return "Profile updated successfully!";
     }
-
 
     // ===================== SAVE SOCIAL PROFILES =====================
 
@@ -474,7 +463,6 @@ public class StudentService {
         return "Social profiles saved successfully!";
     }
 
-
     // ===================== GET SOCIAL PROFILES =====================
 
     public List<Map<String, String>> getSocialProfiles(String email) {
@@ -511,7 +499,6 @@ public class StudentService {
         return response;
     }
 
-
     // ===================== PLATFORM HELPERS =====================
 
     private Platform parsePlatform(String platform, String key) {
@@ -547,7 +534,6 @@ public class StudentService {
         }
     }
 
-
     private String toDisplayPlatform(Platform platform) {
 
         switch (platform) {
@@ -570,7 +556,6 @@ public class StudentService {
                 return platform.name();
         }
     }
-
 
     private String extractUsername(String profileUrl) {
 
