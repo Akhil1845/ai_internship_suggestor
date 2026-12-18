@@ -20,7 +20,6 @@ let oauthContext = {
 
 async function secureFetch(url, options = {}) {
 
-  // Get CSRF token first
   const csrfResponse = await fetch(CSRF_URL, {
     method: 'GET',
     credentials: 'include'
@@ -37,7 +36,6 @@ async function secureFetch(url, options = {}) {
     [csrfData.headerName]: csrfData.token
   };
 
-  // Send actual request with CSRF token and session cookie
   return fetch(url, {
     ...options,
     headers: headers,
@@ -308,31 +306,11 @@ const forgotForm =
 const forgotEmail =
   document.getElementById('forgot-email');
 
-const forgotIdentifier =
-  document.getElementById('forgot-identifier');
-
-const forgotSupportNote =
-  document.getElementById('forgot-support-note');
-
-const forgotPasswordField =
-  document.getElementById('forgot-password-field');
-
-const forgotConfirmField =
-  document.getElementById('forgot-confirm-field');
-
-const forgotNewPassword =
-  document.getElementById('forgot-new-password');
-
-const forgotConfirmPassword =
-  document.getElementById('forgot-confirm-password');
-
 const forgotSubmitBtn =
   document.getElementById('forgot-submit-btn');
 
 const forgotFormErr =
   document.getElementById('forgot-form-err');
-
-let forgotIdentityVerified = false;
 
 // --------------------------------------------------
 // LOGIN VALIDATION
@@ -951,16 +929,6 @@ function openForgotPasswordModal() {
 
   forgotForm.reset();
 
-  forgotIdentityVerified = false;
-
-  forgotPasswordField.classList.add('hidden');
-  forgotConfirmField.classList.add('hidden');
-
-  forgotSupportNote.classList.remove('hidden');
-
-  forgotSubmitBtn.querySelector('.btn-text').textContent =
-    'Verify account';
-
   const prefillEmail = loginEmail.value.trim();
 
   if (isValidEmail(prefillEmail)) {
@@ -972,13 +940,7 @@ function openForgotPasswordModal() {
   document.body.style.overflow = 'hidden';
 
   setTimeout(() => {
-
-    if (forgotEmail.value) {
-      forgotIdentifier.focus();
-    } else {
-      forgotEmail.focus();
-    }
-
+    forgotEmail.focus();
   }, 0);
 }
 
@@ -1040,10 +1002,6 @@ forgotForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const email = forgotEmail.value.trim();
-  const identifier = forgotIdentifier.value.trim();
-
-  const newPassword = forgotNewPassword.value;
-  const confirmPassword = forgotConfirmPassword.value;
 
   clearForgotError();
 
@@ -1056,137 +1014,49 @@ forgotForm.addEventListener('submit', async (event) => {
     return;
   }
 
-  if (!identifier) {
-
-    showForgotError('Enter your username or full name.');
-
-    forgotIdentifier.focus();
-
-    return;
-  }
-
-  if (forgotIdentityVerified) {
-
-    if (newPassword.length < 8) {
-
-      showForgotError(
-        'New password must be at least 8 characters.'
-      );
-
-      forgotNewPassword.focus();
-
-      return;
-    }
-
-    if (confirmPassword !== newPassword) {
-
-      showForgotError('Passwords do not match.');
-
-      forgotConfirmPassword.focus();
-
-      return;
-    }
-  }
-
   forgotSubmitBtn.classList.add('loading');
   forgotSubmitBtn.disabled = true;
 
   try {
 
-    const endpoint = forgotIdentityVerified
-      ? `${API_BASE}/forgot-password`
-      : `${API_BASE}/forgot-password/verify`;
-
-    const payload = forgotIdentityVerified
-      ? {
-          email,
-          identifier,
-          newPassword
-        }
-      : {
-          email,
-          identifier
-        };
-
-    const response = await secureFetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+    const response = await secureFetch(
+      `${API_BASE}/forgot-password`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email })
+      }
+    );
 
     const result = await parseApiResponse(response);
 
-    const message =
-      (typeof result === 'string' && result.trim())
-        ? result
-        : (
-            response.ok
-              ? (
-                  forgotIdentityVerified
-                    ? 'Password reset successful!'
-                    : 'Identity verified!'
-                )
-              : 'Request failed.'
-          );
-
     if (!response.ok) {
 
-      if (response.status === 404) {
+      const message =
+        (typeof result === 'string' && result.trim())
+          ? result
+          : 'Could not process your request. Please try again.';
 
-        showForgotError(
-          'No account found for this email.'
-        );
-
-      } else if (response.status === 401) {
-
-        showForgotError(
-          'Verification failed. Username or full name does not match this email.'
-        );
-
-      } else {
-
-        showForgotError(message);
-
-      }
-
-      return;
-    }
-
-    if (!forgotIdentityVerified) {
-
-      forgotIdentityVerified = true;
-
-      forgotPasswordField.classList.remove('hidden');
-      forgotConfirmField.classList.remove('hidden');
-
-      forgotSupportNote.classList.add('hidden');
-
-      forgotSubmitBtn.querySelector('.btn-text').textContent =
-        'Reset password';
-
-      forgotNewPassword.focus();
+      showForgotError(message);
 
       return;
     }
 
     closeForgotPasswordModal();
 
-    loginEmail.value = email;
-    loginPassword.value = '';
-
-    updateLoginBtn();
-
-    alert(message);
-
-    loginPassword.focus();
+    alert(
+      'If an account exists for this email, a password reset link has been sent. Please check your inbox and spam folder.'
+    );
 
   } catch (error) {
 
     console.error('Forgot password error:', error);
 
-    showForgotError('Could not connect to server.');
+    showForgotError(
+      'Could not connect to server. Please try again.'
+    );
 
   } finally {
 

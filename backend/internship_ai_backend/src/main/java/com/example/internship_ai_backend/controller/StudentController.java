@@ -6,8 +6,10 @@ import com.example.internship_ai_backend.dto.ResumeRecommendationsResponse;
 import com.example.internship_ai_backend.dto.SocialAnalyticsResponse;
 import com.example.internship_ai_backend.dto.StudentResponse;
 import com.example.internship_ai_backend.entity.Student;
+
 import com.example.internship_ai_backend.service.InternshipMatchingService;
 import com.example.internship_ai_backend.service.InternshipRecommendationService;
+import com.example.internship_ai_backend.service.PasswordResetService;
 import com.example.internship_ai_backend.service.SocialAnalyticsService;
 import com.example.internship_ai_backend.service.StudentService;
 
@@ -38,6 +40,9 @@ public class StudentController {
 
     @Autowired
     private StudentService studentService;
+
+    @Autowired
+    private PasswordResetService passwordResetService;
 
     @Autowired
     private SocialAnalyticsService socialAnalyticsService;
@@ -86,7 +91,6 @@ public class StudentController {
 
         Student authenticatedStudent = loggedIn.get();
 
-        // Prevent an old session from being reused.
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }
@@ -102,7 +106,6 @@ public class StudentController {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
 
-        // Explicitly save authentication so it persists across requests.
         securityContextRepository.saveContext(context, request, response);
 
         return ResponseEntity.ok(new StudentResponse(authenticatedStudent));
@@ -124,63 +127,41 @@ public class StudentController {
         return ResponseEntity.ok("Logout successful!");
     }
 
-    // ===================== FORGOT PASSWORD VERIFY =====================
-
-    @PostMapping("/forgot-password/verify")
-    public ResponseEntity<String> verifyForgotPassword(
-            @RequestBody Map<String, String> payload) {
-
-        String email = payload.get("email");
-        String identifier = payload.get("identifier");
-
-        String result =
-                studentService.verifyPasswordResetIdentity(email, identifier);
-
-        if (result.equals("Identity verified!")) {
-            return ResponseEntity.ok(result);
-        }
-
-        HttpStatus status;
-
-        if (result.equals("User not found!")) {
-            status = HttpStatus.NOT_FOUND;
-        } else if (result.startsWith("Verification failed!")) {
-            status = HttpStatus.UNAUTHORIZED;
-        } else {
-            status = HttpStatus.BAD_REQUEST;
-        }
-
-        return ResponseEntity.status(status).body(result);
-    }
-
-    // ===================== FORGOT PASSWORD RESET =====================
+    // ===================== REQUEST PASSWORD RESET =====================
 
     @PostMapping("/forgot-password")
     public ResponseEntity<String> forgotPassword(
             @RequestBody Map<String, String> payload) {
 
         String email = payload.get("email");
-        String identifier = payload.get("identifier");
+
+        passwordResetService.requestPasswordReset(email);
+
+        // Same response whether the email exists or not.
+        return ResponseEntity.ok(
+                "If an account exists for this email, a password reset link has been sent."
+        );
+    }
+
+    // ===================== RESET PASSWORD USING TOKEN =====================
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<String> resetPassword(
+            @RequestBody Map<String, String> payload) {
+
+        String token = payload.get("token");
         String newPassword = payload.get("newPassword");
 
-        String result =
-                studentService.resetPassword(email, identifier, newPassword);
+        boolean success =
+                passwordResetService.resetPassword(token, newPassword);
 
-        if (result.equals("Password reset successful!")) {
-            return ResponseEntity.ok(result);
+        if (success) {
+            return ResponseEntity.ok("Password reset successful! You can now log in.");
         }
 
-        HttpStatus status;
-
-        if (result.equals("User not found!")) {
-            status = HttpStatus.NOT_FOUND;
-        } else if (result.startsWith("Verification failed!")) {
-            status = HttpStatus.UNAUTHORIZED;
-        } else {
-            status = HttpStatus.BAD_REQUEST;
-        }
-
-        return ResponseEntity.status(status).body(result);
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body("Invalid or expired reset link. Please request a new one.");
     }
 
     // ===================== GET STUDENT PROFILE =====================

@@ -73,7 +73,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/students/signup",
                                 "/api/students/login",
+                                "/api/students/forgot-password",
                                 "/api/students/forgot-password/**",
+                                "/api/students/reset-password",
                                 "/api/auth/**",
                                 "/api/verify/certificate",
                                 "/api/verify/health",
